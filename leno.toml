@@ -5,5 +5,7 @@ name = "CleanerMaster"
 version = "0.1.0"
 
 [requires]
-LenoSDL3 = ">=0.1.1"
-LenoLog   = ">=0.1.0"
+LenoSDL3      = ">=0.1.1"
+LenoLog       = ">=0.1.0"
+# 2026-11-24：cleaner_rules.top_items 的 top-K 改用 PriorityQueue（不再手写"扫最小"）
+LenoContainers = ">=0.3.0"
