@@ -16,7 +16,7 @@ import "sdl_theme" as theme
 import dirs
 import "./cleaner_rules.leno" as rules
 import "./cleaner_whitelist.leno" as wl
-use SDL3.(Event, Renderer, Table, VBox, Button, Label, Scancode, TitleBar)
+use SDL3.(Event, Renderer, Table, VBox, Button, Label, Scancode, TitleBar, Window)
 
 // 最多列多少项（按大小取前 N ✓；标题里会写明"只列最大的 N 项"以免误读 ✗）
 const int DETAIL_LIMIT = 100
@@ -108,41 +108,28 @@ export func remove_from_whitelist(string p): bool {
 //   catName = 类别显示名（标题/表头用）
 //   res     = 该类别的扫描结果数组
 // 返回 false ⇒ 数据不足，没什么可展示（调用方可据此写状态栏提示 ✓）
-export func show_detail(string catName, Array[string] res): bool {
+export func show_detail(Window host, string catName, Array[string] res): bool {
     if res.len() < rules.SCAN_HDR { return false }
     int totalBytes = _int(res[0])
     int totalCnt = _int(res[1])
     int keptCnt = _int(res[3])
     var picked = rules.top_items(res, DETAIL_LIMIT)
 
-    int dw = 760
-    int dh = 540
-    // ★ 自绘标题栏（公共件 ✓）：窗口高多留 DIALOG_TB_H，内容根 setRootAt 让出该高度 ✓
-    int tbH = SDL3.DIALOG_TB_H
-    var dlg = SDL3.createDialogWindow({title: "明细清单 — " + catName, w: dw, h: tbH + dh})
-    TitleBar tb = SDL3.dialogTitleBar(dlg, "明细清单 — " + catName)
-    var droot = SDL3.createVBox({x: 0, y: 0, w: dw, h: dh, pad_x: 16, pad_y: 14, spacing: 8})
-    dlg.setRootAt(droot, 0, tb.get_h())
+    // ★ 2026-12-22：UI 模式 —— 布局/静态属性在 ui/detail.ui，这里只保留数据与行为 ✓
+    //   （右键菜单、保留清单这类逻辑 JSON 表达不了 ⇒ 继续留在代码里 ✓）
+    var d = SDL3.load_ui_dialog(host, "ui/detail.ui")
+    if d.titleBar is TitleBar => tb { tb.set_title("明细清单 — " + catName) }
+    var headLbl = d.find("headLbl") as Label
+    var dt = d.find("dt") as Table
+    var keepBtn = d.find("keepBtn") as Button
+    var noteLbl = d.find("noteLbl") as Label
 
     // 标题写清"共几项 / 多大 / 是否只列了前 N 项"⇒ 不误导成"只有这么多" ✓
     string head = $"{catName}：共 {totalCnt} 项 · {rules.fmt_size(totalBytes)}"
     if picked.len() < totalCnt { head = $"{head}（下面只列最大的 {picked.len()} 项）" }
     if keptCnt > 0 { head = $"{head} · 保留清单已豁免 {keptCnt} 项" }
-    droot.add(SDL3.dialogLabel(head, 14), {grow: 0, shrink: 0, align: 0})
+    headLbl.set_text(head)
 
-    // ⚠ 按钮要在 `dt.on_cell(...)` **之前**创建：回调闭包里会读它（先声明再引用 ✓）
-    Button keepBtn = SDL3.createButton({w: 150, h: 34, text: "保留此路径", type: "dark"})
-    keepBtn.set_enabled(false)
-    keepBtn.set_tip("把选中的路径加入保留清单：以后扫描不再列出、清理也不会删 ✓")
-    Button closeBtn = SDL3.createButton({w: 110, h: 34, text: "关闭", type: "dark"})
-    Label noteLbl = SDL3.dialogLabel("点一行选中它，再点「保留此路径」即可豁免", 12)
-
-    Table dt = SDL3.createTable({
-        headers: ["路径", "大小", "占比"],
-        col_widths: [530.0, 110.0, 80.0],
-        zebra: true, item_h: 26, header_h: 28, font_size: 13,
-        col_reorder: false, resizable: false
-    })
     Array[Array[string]] rows = []
     for picked to it {
         string pct = "—"
@@ -210,27 +197,14 @@ export func show_detail(string catName, Array[string] res): bool {
 
     // 「保留此路径」按钮与右键菜单的「加入保留清单」**共用同一个实现** ✓
     //   （add_to_whitelist 在本文件顶部 ✓ —— 两处各写一份必然漂移 ✗）
-    keepBtn.on_click(func() {
-        noteLbl.set_text(add_to_whitelist(selPath))
-        SDL3.markFrameRedraw()
-    })
-    droot.add(dt, {grow: 1, shrink: 1, align: 3})
-    droot.add(noteLbl, {grow: 0, shrink: 0, align: 0})
-    droot.add(SDL3.dialogButtonRow([keepBtn, closeBtn], 16), {grow: 0, shrink: 0, align: 3})
-
-    var done = false
-    // ⚠ 置 done 的按钮要补 `dlg.requestClose()`：控件分发跑在窗口级 onEvent **之后** ⇒
-    //   只置 done 的话，本次事件的关闭判定已过去，弹窗要等**下一条事件**才关 ✗
-    closeBtn.on_click(func() { done = true; dlg.requestClose() })
-    // 标题栏 ✕ = 关闭（TitleBar 的 ✕ 只置 closeRequested，得由调用方接 ✓）
-    tb.on_close(func() { done = true; dlg.requestClose() })
-    SDL3.runModal(dlg,
-        func(Event ev): bool {
-            if ev.isQuit() or ev.isWindowClose() { return false }
-            if ev.isKeyDown() and ev.scancode() == Scancode.ESCAPE { return false }
-            return not done
+    d.bind({
+        "on_keep": func():void {
+            noteLbl.set_text(add_to_whitelist(selPath))
+            SDL3.markFrameRedraw()
         },
-        func(Renderer r) { SDL3.dialogFramePaint(r, dw, SDL3.DIALOG_TB_H + dh) }
-    )
+        // ★ 控件分发跑在窗口级 onEvent 之后 ⇒ 这里必须显式 close()，只置标志会晚一帧 ✗
+        "on_close": func():void { d.close() }
+    })
+    d.show()
     return true
 }

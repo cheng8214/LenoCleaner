@@ -1,0 +1,121 @@
+{
+  "title": "注册表清理 — 先扫描，再备份，最后才删",
+  "w": 1000,
+  "h": 570,
+  "bg": "#E8E8EEFF",
+  "frame_paint": true,
+  "titlebar_h": 30,
+  "children": [
+    {
+      "id": "rroot",
+      "type": "VBox",
+      "x": 0,
+      "y": 0,
+      "w": 1000,
+      "h": 540,
+      "left": 0,
+      "top": 0,
+      "right": 0,
+      "bottom": 0,
+      "pad_x": 16,
+      "pad_y": 14,
+      "spacing": 8,
+      "children": [
+        {
+          "id": "headLbl",
+          "type": "Label",
+          "text": "",
+          "font_size": 14,
+          "align": 0,
+          "grow": 0,
+          "shrink": 0
+        },
+        {
+          "id": "ruleLbl",
+          "type": "Label",
+          "text": "判定很保守：只认「命令行里那个 exe 的绝对路径确实不存在」；cmd / msiexec / rundll32 这类宿主程序一律不判，系统组件（SystemComponent=1）直接跳过",
+          "font_size": 12,
+          "text_color": "#8C919BFF",
+          "align": 0,
+          "grow": 0,
+          "shrink": 0
+        },
+        {
+          "id": "rt",
+          "type": "Table",
+          "headers": ["类别", "位置", "项目", "指向的（已不存在的）文件"],
+          "col_widths": [96, 210, 180, 480],
+          "zebra": true,
+          "item_h": 26,
+          "header_h": 28,
+          "font_size": 13,
+          "col_reorder": false,
+          "resizable": false,
+          "grow": 1,
+          "shrink": 1,
+          "align": 3
+        },
+        {
+          "id": "bkChk",
+          "type": "CheckBox",
+          "text": "清理前导出 .reg 备份（推荐）",
+          "checked": true,
+          "box": 18,
+          "font_size": 13,
+          "tip": "勾上：先把每一项导出成 .reg 落到桌面（备份未全部成功则一项都不删）；取消：直接删除，无法还原",
+          "align": 0,
+          "grow": 0,
+          "shrink": 0,
+          "on": {
+            "change": "on_backup_change"
+          }
+        },
+        {
+          "id": "note",
+          "type": "Label",
+          "text": "",
+          "font_size": 12,
+          "align": 0,
+          "grow": 0,
+          "shrink": 0
+        },
+        {
+          "id": "btnRow",
+          "type": "HBox",
+          "h": 34,
+          "pad_x": 0,
+          "pad_y": 0,
+          "spacing": 16,
+          "justify": 1,
+          "grow": 0,
+          "shrink": 0,
+          "align": 3,
+          "children": [
+            {
+              "id": "backBtn",
+              "type": "Button",
+              "w": 110,
+              "h": 34,
+              "text": "关闭",
+              "style": "dark",
+              "on": {
+                "click": "on_close"
+              }
+            },
+            {
+              "id": "goBtn",
+              "type": "Button",
+              "w": 250,
+              "h": 34,
+              "text": "清理 0 项…",
+              "style": "success",
+              "on": {
+                "click": "on_clean"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -8,3 +8,5 @@ dist/
 .idea/
 Thumbs.db
 desktop.ini
+.lenocache/
+.lenocache_lsp/

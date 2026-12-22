@@ -1,0 +1,11 @@
+{
+  "kind": "lenoide.workspace",
+  "version": 1,
+  "name": "CleanerMaster",
+  "entry": "cleaner_master.leno",
+  "windows": [
+    "ui/main.ui",
+    "ui/detail.ui",
+    "ui/registry.ui"
+  ]
+}

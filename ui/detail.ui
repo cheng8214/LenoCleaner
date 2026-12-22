@@ -1,0 +1,98 @@
+{
+  "title": "明细清单",
+  "w": 760,
+  "h": 570,
+  "bg": "#E8E8EEFF",
+  "frame_paint": true,
+  "titlebar_h": 30,
+  "children": [
+    {
+      "id": "droot",
+      "type": "VBox",
+      "x": 0,
+      "y": 0,
+      "w": 760,
+      "h": 540,
+      "left": 0,
+      "top": 0,
+      "right": 0,
+      "bottom": 0,
+      "pad_x": 16,
+      "pad_y": 14,
+      "spacing": 8,
+      "children": [
+        {
+          "id": "headLbl",
+          "type": "Label",
+          "text": "",
+          "font_size": 14,
+          "align": 0,
+          "grow": 0,
+          "shrink": 0
+        },
+        {
+          "id": "dt",
+          "type": "Table",
+          "headers": ["路径", "大小", "占比"],
+          "col_widths": [530, 110, 80],
+          "zebra": true,
+          "item_h": 26,
+          "header_h": 28,
+          "font_size": 13,
+          "col_reorder": false,
+          "resizable": false,
+          "grow": 1,
+          "shrink": 1,
+          "align": 3
+        },
+        {
+          "id": "noteLbl",
+          "type": "Label",
+          "text": "点一行选中它，再点「保留此路径」即可豁免",
+          "font_size": 12,
+          "align": 0,
+          "grow": 0,
+          "shrink": 0
+        },
+        {
+          "id": "btnRow",
+          "type": "HBox",
+          "h": 34,
+          "pad_x": 0,
+          "pad_y": 0,
+          "spacing": 16,
+          "justify": 1,
+          "grow": 0,
+          "shrink": 0,
+          "align": 3,
+          "children": [
+            {
+              "id": "keepBtn",
+              "type": "Button",
+              "w": 150,
+              "h": 34,
+              "text": "保留此路径",
+              "style": "dark",
+              "enabled": false,
+              "tip": "把选中的路径加入保留清单：以后扫描不再列出、清理也不会删 ✓",
+              "on": {
+                "click": "on_keep"
+              }
+            },
+            {
+              "id": "closeBtn",
+              "type": "Button",
+              "w": 110,
+              "h": 34,
+              "text": "关闭",
+              "style": "dark",
+              "on": {
+                "click": "on_close"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,329 @@
+{
+  "title": "电脑清理大师",
+  "w": 900,
+  "h": 620,
+  "bg": "#F0F0F5FF",
+  "resizable": true,
+  "titlebar": true,
+  "titlebar_h": 32,
+  "children": [
+    {
+      "id": "root",
+      "type": "VBox",
+      "x": 0,
+      "y": 0,
+      "w": 900,
+      "h": 588,
+      "left": 0,
+      "top": 0,
+      "right": 0,
+      "bottom": 0,
+      "pad_x": 12,
+      "pad_y": 8,
+      "spacing": 6,
+      "children": [
+        {
+          "id": "driveRow",
+          "type": "HBox",
+          "h": 26,
+          "pad_x": 4,
+          "pad_y": 2,
+          "spacing": 8,
+          "align": 3,
+          "children": [
+            {
+              "id": "driveLbl",
+              "type": "Label",
+              "text": "",
+              "font_size": 12,
+              "align": 3,
+              "basis": 210,
+              "grow": 0,
+              "shrink": 0
+            },
+            {
+              "id": "driveBar",
+              "type": "ProgressBar",
+              "w": 240,
+              "h": 18,
+              "show_text": true,
+              "font_size": 11,
+              "value": 0,
+              "basis": 240,
+              "grow": 0,
+              "shrink": 0,
+              "align": 3
+            }
+          ]
+        },
+        {
+          "id": "mainRow",
+          "type": "HBox",
+          "pad_x": 8,
+          "pad_y": 4,
+          "spacing": 8,
+          "grow": 1,
+          "shrink": 1,
+          "align": 3,
+          "children": [
+            {
+              "id": "leftCol",
+              "type": "VBox",
+              "pad_x": 4,
+              "pad_y": 8,
+              "spacing": 10,
+              "basis": 300,
+              "grow": 0,
+              "shrink": 0,
+              "align": 3,
+              "children": [
+                {
+                  "id": "ring",
+                  "type": "RingProgress",
+                  "size": 220,
+                  "thickness": 24,
+                  "mode": "idle",
+                  "font_size": 20,
+                  "sub_font_size": 12,
+                  "tip": "环 = 本次结果比例\n  绿段 = 已清理项 · 橙段 = 被占用跳过项\n（报告态显示；点环可重新扫描）",
+                  "grow": 0,
+                  "shrink": 0,
+                  "align": 1,
+                  "on": {
+                    "click": "on_ring_click"
+                  }
+                },
+                {
+                  "id": "sumMain",
+                  "type": "Label",
+                  "text": "",
+                  "font_size": 16,
+                  "font_style": 1,
+                  "align": 1,
+                  "text_color": "#1E1E28FF",
+                  "grow": 0,
+                  "shrink": 0
+                },
+                {
+                  "id": "sumSub",
+                  "type": "Label",
+                  "text": "",
+                  "font_size": 12,
+                  "align": 1,
+                  "text_color": "#8C919BFF",
+                  "wrap": true,
+                  "wrap_w": 270,
+                  "basis": 34,
+                  "grow": 0,
+                  "shrink": 0
+                },
+                {
+                  "id": "sep1",
+                  "type": "Separator",
+                  "w": 220,
+                  "grow": 0,
+                  "shrink": 0,
+                  "align": 1
+                },
+                {
+                  "id": "lastLbl",
+                  "type": "Label",
+                  "text": "",
+                  "font_size": 12,
+                  "align": 1,
+                  "text_color": "#8C919BFF",
+                  "wrap": true,
+                  "wrap_w": 270,
+                  "basis": 34,
+                  "grow": 0,
+                  "shrink": 0
+                },
+                {
+                  "id": "toolRow",
+                  "type": "HBox",
+                  "h": 70,
+                  "pad_x": 0,
+                  "pad_y": 0,
+                  "spacing": 6,
+                  "basis": 70,
+                  "grow": 0,
+                  "shrink": 0,
+                  "align": 0,
+                  "children": [
+                    {
+                      "id": "previewBtn",
+                      "type": "Button",
+                      "w": 92,
+                      "h": 70,
+                      "text": "预览",
+                      "font_size": 12,
+                      "style": "dark",
+                      "bg_color": "#F0F0F5FF",
+                      "border": false,
+                      "shadow": false,
+                      "hover_color": "#E8EAEEFF",
+                      "pressed_color": "#DCE0E6FF",
+                      "text_color": "#1E1E28FF",
+                      "image_pos": "top",
+                      "image_size": 36,
+                      "image_gap": 2,
+                      "basis": 92,
+                      "grow": 0,
+                      "shrink": 0,
+                      "align": 3,
+                      "on": {
+                        "click": "on_preview"
+                      }
+                    },
+                    {
+                      "id": "exportBtn",
+                      "type": "Button",
+                      "w": 92,
+                      "h": 70,
+                      "text": "导出",
+                      "font_size": 12,
+                      "style": "dark",
+                      "bg_color": "#F0F0F5FF",
+                      "border": false,
+                      "shadow": false,
+                      "hover_color": "#E8EAEEFF",
+                      "pressed_color": "#DCE0E6FF",
+                      "text_color": "#1E1E28FF",
+                      "image_pos": "top",
+                      "image_size": 36,
+                      "image_gap": 2,
+                      "basis": 92,
+                      "grow": 0,
+                      "shrink": 0,
+                      "align": 3,
+                      "on": {
+                        "click": "on_export"
+                      }
+                    },
+                    {
+                      "id": "regBtn",
+                      "type": "Button",
+                      "w": 92,
+                      "h": 70,
+                      "text": "注册表",
+                      "font_size": 12,
+                      "style": "dark",
+                      "bg_color": "#F0F0F5FF",
+                      "border": false,
+                      "shadow": false,
+                      "hover_color": "#E8EAEEFF",
+                      "pressed_color": "#DCE0E6FF",
+                      "text_color": "#1E1E28FF",
+                      "image_pos": "top",
+                      "image_size": 36,
+                      "image_gap": 2,
+                      "basis": 92,
+                      "grow": 0,
+                      "shrink": 0,
+                      "align": 3,
+                      "on": {
+                        "click": "on_registry"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "catTable",
+              "type": "Table",
+              "headers": ["", "类别", "大小", "项目数", "结果"],
+              "col_widths": [40, 160, 92, 64, 150],
+              "zebra": true,
+              "item_h": 34,
+              "header_h": 32,
+              "font_size": 14,
+              "check_col": 0,
+              "image_col": 1,
+              "image_size": 18,
+              "image_pad": 4,
+              "image_gap": 6,
+              "col_reorder": false,
+              "resizable": false,
+              "grow": 1,
+              "shrink": 1,
+              "align": 3
+            }
+          ]
+        },
+        {
+          "id": "cleanRow",
+          "type": "HBox",
+          "h": 22,
+          "pad_x": 0,
+          "pad_y": 0,
+          "spacing": 8,
+          "align": 3,
+          "children": [
+            {
+              "id": "cleanBar",
+              "type": "ProgressBar",
+              "h": 18,
+              "show_text": true,
+              "font_size": 11,
+              "value": 0,
+              "grow": 1,
+              "shrink": 1,
+              "align": 3
+            },
+            {
+              "id": "timeLbl",
+              "type": "Label",
+              "text": "",
+              "font_size": 11,
+              "text_color": "#8C919BFF",
+              "align": 3,
+              "basis": 110,
+              "grow": 0,
+              "shrink": 0
+            }
+          ]
+        },
+        {
+          "id": "bottomRow",
+          "type": "HBox",
+          "h": 54,
+          "pad_x": 4,
+          "pad_y": 6,
+          "spacing": 10,
+          "align": 3,
+          "children": [
+            {
+              "id": "statusLbl",
+              "type": "Label",
+              "text": "就绪 — 点「立即扫描」开始",
+              "font_size": 13,
+              "wrap": true,
+              "wrap_w": 660,
+              "tip": "「跳过 N 项」＝这些文件正被其他程序占用（如浏览器正在运行、系统临时文件在使用中）。\n关闭对应程序后点「再扫一次」即可清理。\n点表格任一行可看该类的明细清单。",
+              "align": 3,
+              "grow": 1,
+              "shrink": 1
+            },
+            {
+              "id": "mainBtn",
+              "type": "Button",
+              "w": 190,
+              "h": 42,
+              "text": "立即扫描",
+              "style": "success",
+              "font_size": 16,
+              "basis": 190,
+              "grow": 0,
+              "shrink": 0,
+              "align": 3,
+              "on": {
+                "click": "on_main"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
