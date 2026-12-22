@@ -29,7 +29,7 @@ import threads
 import jsons
 import times as ti
 import "Log" as log      // 调试日志（原手写 _dlog 已收编）
-use SDL3.(Event, Renderer, Window, TitleBar, Label, Button, CheckBox, Table, ProgressBar, HBox, VBox, Scancode, Timer, UiWindow)
+use SDL3.(Event, Renderer, Window, TitleBar, Label, Button, CheckBox, Table, ProgressBar, HBox, VBox, Scancode, Timer, UiWindow, Tray, PopMenu, ComboBox, Edit)
 use SDL3.RingProgress
 use rules.CleanCategory
 use reg.(RegItem, RegScan, RegBackup, RegClean)
@@ -49,6 +49,13 @@ func _dlog(string s) {
     log.debug(_LOG, s)
 }
 
+// ★ 2026-12-22：设置页「扫描类别开关」对应的 id（与 cleaner_rules 两平台 15 类一致 ✓）
+const Array[string] _CAT_IDS = [
+    "temp", "browser", "wer", "d3d", "thumbs", "recyclebin", "crashdump",
+    "editorcache", "chatcache", "devcache", "swcache", "fontcache",
+    "deskcache", "sandboxcache", "gamecache"
+]
+
 // ==================== 线程入口（具名 ✓；参数纯数组/字符串 ⇒ 可跨线程 ✓） ====================
 //   ⚠ 这层包装**现在可以直接传 rules.scan_worker**（2026-10-12 起模块函数可作入口 ✓）
 //     保留它是因为"入口位置集中在本文件"读起来更清楚 ✓
@@ -58,9 +65,10 @@ func scan_entry(Array[string] roots, Array[int] rootDays, string prefix, any ch,
     return rules.scan_worker(roots, rootDays, prefix, ch, idx, wlEnc, nowSec)
 }
 
-func delete_entry(Array[Array[string]] chunk, Array[string] roots, any ch, Array[string] wlEnc): Array[string] {
-    _dlog($"  worker enter n={chunk.len()} wl={wlEnc.len()}")
-    var r = rules.delete_worker(chunk, roots, ch, wlEnc)
+func delete_entry(Array[Array[string]] chunk, Array[string] roots, any ch, Array[string] wlEnc,
+                  bool useTrash, any cancelCh): Array[string] {
+    _dlog($"  worker enter n={chunk.len()} wl={wlEnc.len()} trash={useTrash}")
+    var r = rules.delete_worker(chunk, roots, ch, wlEnc, useTrash, cancelCh)
     _dlog($"  worker exit cleaned={r[0]} failed={r[1]} freed={r[2]}")
     return r
 }
@@ -74,6 +82,18 @@ func recycle_entry(): bool {
     bool ok = Sys.emptyTrash()
     _dlog($"  recycle exit ok={ok}")
     return ok
+}
+
+// ★ 2026-12-22：用户设置（自定义目录 / 托盘 / 开机自启 / 定时计划）持久化结构
+//   与保留清单同目录（wl.store_path() 的 dirname ⇒ Windows APPDATA / Linux XDG ✓）
+struct AppSettings {
+    Array[string] customRoots = []
+    Array[string] disabledCats = []    // 永久不扫的类别 id ✓
+    int scheduleMode = 0              // 0=关 1=每天 2=每周
+    bool autoCleanOnSchedule = false
+    bool trayOnClose = true
+    bool autostart = false
+    int lastAutoRun = 0
 }
 
 // ==================== 主结构 ====================
@@ -101,6 +121,17 @@ struct CleanerMaster {
     Button previewBtn
     Button exportBtn
     Button regBtn
+    CheckBox trashChk                   // ★ 2026-12-22：默认「删到回收站」，清理可还原 ✓
+    Button settingsBtn                  // ★ 2026-12-22：设置入口（保留清单/自定义目录/托盘定时）✓
+    AppSettings? cfg = null
+    Tray? tray = null                   // ★ 2026-12-22：托盘常驻（SignInHub 同款生命周期 ✓）
+    PopMenu? trayMenu = null
+    Ptr[u8] trayIcon = null
+    bool trayVisible = true
+    int trayActToggle = 0
+    int trayActScan = 0
+    int trayActSettings = 0
+    int trayActQuit = 0
     Timer pollTimer
 
     // ===== 状态机：idle → scanning → done → cleaning → report =====
@@ -125,6 +156,9 @@ struct CleanerMaster {
     Array[int] cleanCheckedIdx = []
     int cumFreed = 0                   // 历史累计释放（last_clean.json 累加；摘要卡展示 ✓）
     Channel? cleanCh = null
+    Channel? cleanCancelCh = null      // ★ 2026-12-22：取消清理信号（跨线程唯一安全通信 ✓）
+    bool cleanCancelled = false
+    bool autoCleanPending = false      // ★ 2026-12-22：定时计划扫完后是否自动清理 ✓
     Thread? recycleThread = null       // 回收站清空线程（后台 ✓）
     int cleanTotalUnits = 0            // 勾选类别的清理单元总数（进度分母）
     int liveAttempted = 0              // 清理实时进度（channel 增量，仅 UI 反馈）
@@ -178,6 +212,8 @@ struct CleanerMaster {
         regBtn = ui.find("regBtn") as Button
         statusLbl = ui.find("statusLbl") as Label
         mainBtn = ui.find("mainBtn") as Button
+        trashChk = ui.find("trashChk") as CheckBox
+        settingsBtn = ui.find("settingsBtn") as Button
 
         driveBar.set_value(0.0)
         cleanBar.set_value(0.0)
@@ -249,9 +285,11 @@ struct CleanerMaster {
                 openRegistry()
             },
             "on_main": func():void {
+                if state == "cleaning" { cancelClean(); return }
                 if state == "idle" or state == "report" { startScan() }
                 else { if state == "done" { requestClean() } }
-            }
+            },
+            "on_settings": func():void { openSettings() }
         })
 
         updateSummary()   // 空创建 ⇒ 首帧前先填摘要文案
@@ -379,6 +417,8 @@ struct CleanerMaster {
         if state == "scanning" or state == "cleaning" { return }
         state = "scanning"
         cats = rules.build_categories()
+        appendCustomCats()
+        applyCategoryToggles()
         results = []
         scanThreads = []
         cleanCatIdx = []
@@ -454,6 +494,12 @@ struct CleanerMaster {
         }
         refreshDrive()
         SDL3.markFrameRedraw()
+        // ★ 2026-12-22：定时计划扫完后若用户已显式允许自动清理 ⇒ 直接走清理管线 ✓
+        if autoCleanPending and not autoTest {
+            autoCleanPending = false
+            Array[int] checked = catTable.get_checked_rows()
+            if checked.len() > 0 { beginClean(checked) }
+        }
     }
 
     // ==================== done 态"构成环" ====================
@@ -612,6 +658,7 @@ struct CleanerMaster {
 
     func beginClean(Array[int] checked) {
         state = "cleaning"
+        cleanCancelled = false
         cleanStartTick = SDL3.getTicks()
         cleanedTotal = 0
         failedTotal = 0
@@ -632,13 +679,16 @@ struct CleanerMaster {
         recycleTicks = 0
         watchdogAttempted = 0
         watchdogLastTick = 0
-        mainBtn.set_enabled(false)
-        mainBtn.set_text("清理中...")
-        statusLbl.set_text("正在清理，请稍候...")
+        // ★ 2026-12-22：清理中主按钮变「取消清理」⇒ 中途可控，不必强关进程 ✓
+        mainBtn.set_enabled(true)
+        mainBtn.set_text("取消清理")
+        statusLbl.set_text("正在清理，请稍候…（可点右下角「取消清理」中止）")
         cleanBar.set_value(0.0)
         _dim(previewBtn, true)   // 清理中/清理后都无预览意义 ⇒ 变暗 ✓
         _dim(exportBtn, true)
         cleanCh = threads.channel(65536)
+        cleanCancelCh = threads.channel(1)
+        bool useTrash = trashChk.is_checked()
         // 保留清单快照（清理途中用户新加的规则对**本次**不生效 ⇒ 语义明确 ✓）
         Array[string] wlEncClean = wl.encode()
 
@@ -658,24 +708,38 @@ struct CleanerMaster {
             if chunk.len() > 0 {
                 cleanTotalUnits = cleanTotalUnits + chunk.len()
                 cleanCatIdx.add(i)
-                cleanThreads.add(threads.start(delete_entry, chunk, c.roots, cleanCh, wlEncClean))
+                cleanThreads.add(threads.start(delete_entry, chunk, c.roots, cleanCh, wlEncClean, useTrash, cleanCancelCh))
             }
         }
         // 回收站：后台线程清空（主线程直调 SHEmptyRecycleBin 会冻结 UI ✗）
+        // ★ 2026-12-22：勾了「删到回收站」时**不再清空回收站** —— 否则刚移进去的文件会被立刻清掉 ✗
         bool doRecycle = false
         for checked to i {
             if cats[i].id == "recyclebin" { doRecycle = true }
         }
-        if doRecycle {
+        if doRecycle and not useTrash {
             recycleThread = threads.start(recycle_entry)
+        } eif doRecycle and useTrash {
+            statusLbl.set_text("已启用「删到回收站」⇒ 本次跳过清空回收站，避免刚移入的文件被清掉")
         }
-        _dlog($"beginClean: units={cleanTotalUnits} workers={cleanThreads.len()} recycle={doRecycle}")
+        _dlog($"beginClean: units={cleanTotalUnits} workers={cleanThreads.len()} recycle={doRecycle and not useTrash} trash={useTrash}")
         updateSummary()
         if cleanThreads.len() == 0 and recycleThread == null {
             finishClean()
         } else {
             cleanBar.set_value(2.0)
         }
+        SDL3.markFrameRedraw()
+    }
+
+    // ★ 2026-12-22：取消清理 —— 通过 Channel 通知 worker 在下一项前退出（跨线程唯一安全口径 ✓）
+    func cancelClean() {
+        if state != "cleaning" or cleanCancelled { return }
+        cleanCancelled = true
+        if cleanCancelCh is Channel => cc { cc.try_send(1) }
+        mainBtn.set_enabled(false)
+        mainBtn.set_text("取消中...")
+        statusLbl.set_text("正在取消清理，等当前文件处理完即停...")
         SDL3.markFrameRedraw()
     }
 
@@ -708,11 +772,29 @@ struct CleanerMaster {
         cleanThreads = []
         if cleanCh is Channel { cleanCh.close() }
         cleanCh = null
+        if cleanCancelCh is Channel { cleanCancelCh.close() }
+        cleanCancelCh = null
         if recycleThread is Thread => rt {
             if rt.state() != "running" {
                 recycleCleaned = rt.join() as bool
             }
             recycleThread = null
+        }
+        // ★ 2026-12-22：取消后回到 done（不是 report）—— 已清的照实报，未清的还能再勾一次 ✓
+        if cleanCancelled {
+            cleanCancelled = false
+            cleanBar.set_value(0.0)
+            applyScanSegments()
+            refreshRows()
+            updateSummary()
+            state = "done"
+            _dim(exportBtn, true)
+            mainBtn.set_enabled(true)
+            mainBtn.set_text("开始清理")
+            statusLbl.set_text($"已取消清理：已清理 {cleanedTotal} 项，释放 {rules.fmt_size(freedTotal)}（未处理项可重新勾选清理）")
+            timeLbl.set_text($"耗时 {_fmt_secs(cleanElapsedSec)}")
+            SDL3.markFrameRedraw()
+            return
         }
         cleanBar.set_value(100.0)
         ring.set_value(1.0)
@@ -742,6 +824,8 @@ struct CleanerMaster {
         if failedTotal > 0 { msg = $"{msg}（{failedTotal} 项被占用跳过 — 关闭浏览器等程序后「再扫一次」可清）" }
         statusLbl.set_text(msg)
         timeLbl.set_text($"耗时 {_fmt_secs(cleanElapsedSec)}")
+        // ★ 2026-12-22：后台/托盘态清理完成发系统通知（前台可见时不必重复打扰 ✓）
+        if not trayVisible and not autoTest { Sys.notify("电脑清理大师", msg) }
         updateSummary()
         refreshDrive()
         SDL3.markFrameRedraw()
@@ -1128,9 +1212,11 @@ struct CleanerMaster {
             int nowTs = ti.now()
             string ts = ti.format(nowTs, "%Y-%m-%d %H:%M:%S")
             string fname = "清理报告_" + ti.format(nowTs, "%Y%m%d_%H%M%S") + ".txt"
-            string desk = _env_or("USERPROFILE", _tmpdir()) + "\\Desktop"
+            // ★ 2026-12-22 跨平台修：原先写死 USERPROFILE + "\\Desktop" ⇒ Linux 上落临时目录 ✗
+            string desk = if Sys.isWindows() then _env_or("USERPROFILE", "") + "\\Desktop"
+                          else dirs.join(_homedir(), "Desktop")
             if not dirs.exists(desk) { desk = _tmpdir() }
-            string path = desk + "\\" + fname
+            string path = dirs.join(desk, fname)
             var f = files.open(path, "w")
             f.writeln("电脑清理大师 — 清理报告")
             f.writeln($"时间：{ts}")
@@ -1364,6 +1450,9 @@ struct CleanerMaster {
             // ★ 2026-12-22：出错退回 idle 时要把摘要/圆环/进度条一起复位 ——
             //   原先只改 state ⇒ 摘要卡还停在「已清理 0/16514 项」、环还留着上次弧段 ✗
             state = "idle"
+            cleanCancelled = false
+            if cleanCancelCh is Channel { cleanCancelCh.close() }
+            cleanCancelCh = null
             ring.set_mode("idle")
             ring.set_value(0.0)
             ring.clear_segments()
@@ -1446,6 +1535,243 @@ struct CleanerMaster {
         }
     }
 
+    // ==================== 设置 / 自定义目录 / 托盘 / 定时 ====================
+    func settingsPath(): string {
+        return dirs.join(dirs.dirname(wl.store_path()), "settings.json")
+    }
+
+    func loadSettings() {
+        try {
+            var d = jsons.read_file(settingsPath())
+            if d is Dict => j {
+                var rts = j.get("custom_roots", null)
+                if rts is Array => a {
+                    Array[string] out = []
+                    for a to x { if x is string => s { if s != "" { out.add(s) } } }
+                    cfg.customRoots = out
+                }
+                var sm = j.get("schedule_mode", 0)
+                if sm is int => iv { cfg.scheduleMode = iv }
+                var ac = j.get("auto_clean", false)
+                if ac is bool => bv { cfg.autoCleanOnSchedule = bv }
+                var tc = j.get("tray_on_close", true)
+                if tc is bool => bv2 { cfg.trayOnClose = bv2 }
+                var au = j.get("autostart", false)
+                if au is bool => bv3 { cfg.autostart = bv3 }
+                var lr = j.get("last_auto_run", 0)
+                if lr is int => iv2 { cfg.lastAutoRun = iv2 }
+                var dc = j.get("disabled_cats", null)
+                if dc is Array => da {
+                    Array[string] off = []
+                    for da to x { if x is string => s { off.add(s) } }
+                    cfg.disabledCats = off
+                }
+            }
+        } catch e { _dlog("loadSettings 失败: " + _str(e.msg)) }
+    }
+
+    func saveSettings() {
+        try {
+            dirs.mkdir_p(dirs.dirname(settingsPath()))
+            Array[any] roots = []
+            for cfg.customRoots to p { roots.add(p) }
+            Array[any] off = []
+            for cfg.disabledCats to id { off.add(id) }
+            jsons.write_file(settingsPath(), {
+                version: 1, custom_roots: roots, disabled_cats: off, schedule_mode: cfg.scheduleMode,
+                auto_clean: cfg.autoCleanOnSchedule, tray_on_close: cfg.trayOnClose,
+                autostart: cfg.autostart, last_auto_run: cfg.lastAutoRun
+            })
+        } catch e { _dlog("saveSettings 失败: " + _str(e.msg)) }
+    }
+
+    // 自定义目录并入类别表（只收存在的根；root_age_days 与 roots 逐位对齐 ✓）
+    func appendCustomCats() {
+        Array[string] roots = []
+        Array[int] ages = []
+        for cfg.customRoots to p {
+            try {
+                if dirs.exists(p) { roots.add(p); ages.add(0) }
+            } catch e { _dlog("自定义目录检查失败: " + p + " " + _str(e.msg)) }
+        }
+        if roots.len() > 0 {
+            cats.add(new CleanCategory(id = "custom", name = "自定义目录",
+                roots = roots, root_age_days = ages, min_age_days = 0,
+                hint = "用户在设置里添加的自定义清理目录（仍受保留清单保护 ✓）"))
+        }
+    }
+
+    // 按用户设置剔除不扫的类别（在 cats 建好、自定义目录并入之后调用 ✓）
+    func applyCategoryToggles() {
+        if cfg == null or cfg.disabledCats.len() == 0 { return }
+        Array[CleanCategory] out = []
+        for cats to c {
+            bool off = false
+            for cfg.disabledCats to id { if id == c.id { off = true } }
+            if not off { out.add(c) }
+        }
+        cats = out
+    }
+
+    // 设置弹窗（ui/settings.ui）：保留清单 / 自定义目录 / 类别开关 / 托盘 / 开机自启 / 定时
+    func openSettings() {
+        var d = SDL3.load_ui_dialog(win, "ui/settings.ui")
+        var wlEdit = d.edit("wlEdit")
+        var customEdit = d.edit("customEdit")
+        var trayChk = d.checkbox("trayChk")
+        var autostartChk = d.checkbox("autostartChk")
+        var scheduleCombo = d.combo("scheduleCombo")
+        var autoCleanChk = d.checkbox("autoCleanChk")
+
+        Array[string] wlLines = []
+        for wl.snapshot() to r {
+            string tag = "0"
+            if r.folder { tag = "1" }
+            wlLines.add(tag + "|" + r.path + "|" + r.note)
+        }
+        wlEdit.set_text(strings.join(wlLines, "\n"))
+        customEdit.set_text(strings.join(cfg.customRoots, "\n"))
+        trayChk.set_checked(cfg.trayOnClose)
+        autostartChk.set_checked(Sys.getAutostart("CleanerMaster") != "")
+        scheduleCombo.set_selected(cfg.scheduleMode)
+        autoCleanChk.set_checked(cfg.autoCleanOnSchedule)
+        Dict[string, CheckBox] catChks = {}
+        for _CAT_IDS to cid {
+            var cb = d.checkbox("cat_" + cid)
+            if cb != null {
+                bool off = false
+                for cfg.disabledCats to x { if x == cid { off = true } }
+                cb.set_checked(not off)
+                catChks.set(cid, cb)
+            }
+        }
+
+        var applyWl = func() {
+            wl.reset_builtin()      // 内置保护永远在最前，读不到/清空都丢不掉 ✓
+            for strings.lines(wlEdit.get_text()) to line {
+                string t = strings.trim(line)
+                if t == "" { continue }
+                Array[string] parts = strings.split(t, "|")
+                if parts.len() < 2 { continue }
+                bool folder = parts[0] == "1"
+                string note = "用户添加"
+                if parts.len() >= 3 { note = parts[2] }
+                wl.add(parts[1], folder, note)
+            }
+            wl.save()
+            statusLbl.set_text($"保留清单已保存：当前 {wl.count()} 条")
+        }
+        var applyCustom = func() {
+            Array[string] out = []
+            for strings.lines(customEdit.get_text()) to line {
+                string p = strings.trim(line)
+                if p == "" { continue }
+                if dirs.exists(p) { out.add(p) }
+            }
+            cfg.customRoots = out
+            saveSettings()
+            statusLbl.set_text($"自定义目录已保存：{out.len()} 条（下次扫描生效）")
+        }
+        var applyStart = func(bool on) {
+            cfg.autostart = on
+            if on {
+                string cmd = Sys.exePath()
+                if _script().to_lower().ends_with(".leno") { cmd = cmd + " \"" + _script() + "\"" }
+                Sys.setAutostart("CleanerMaster", "电脑清理大师", cmd)
+            } else {
+                Sys.removeAutostart("CleanerMaster")
+            }
+            saveSettings()
+        }
+
+        d.bind({
+            "on_wl_save": func():void { applyWl() },
+            "on_wl_reset": func():void {
+                wl.reset_builtin()
+                wl.save()
+                Array[string] ls = []
+                for wl.snapshot() to r { ls.add((if r.folder then "1" else "0") + "|" + r.path + "|" + r.note) }
+                wlEdit.set_text(strings.join(ls, "\n"))
+                statusLbl.set_text("保留清单已恢复内置保护")
+            },
+            "on_custom_save": func():void { applyCustom() },
+            "on_close": func():void {
+                applyCustom()
+                cfg.trayOnClose = trayChk.is_checked()
+                cfg.scheduleMode = scheduleCombo.get_selected()
+                cfg.autoCleanOnSchedule = autoCleanChk.is_checked()
+                Array[string] off = []
+                for _CAT_IDS to cid {
+                    var cb = catChks.get(cid, null)
+                    if cb is CheckBox => cbx { if not cbx.is_checked() { off.add(cid) } }
+                }
+                cfg.disabledCats = off
+                if autostartChk.is_checked() != (Sys.getAutostart("CleanerMaster") != "") {
+                    applyStart(autostartChk.is_checked())
+                }
+                saveSettings()
+                d.close()
+            }
+        })
+        d.show()
+    }
+
+    // 托盘常驻（SignInHub app/tray.leno 同款生命周期 ✓）
+    func initTray() {
+        trayIcon = SDL3.loadImage(detail.icon("clean.png"))
+        if trayIcon == null { return }
+        tray = SDL3.createTray({icon: trayIcon, tooltip: "电脑清理大师"})
+        if tray == null { return }
+        SDL3.interceptTrayClick()
+        trayMenu = SDL3.createPopMenu({font_size: 14.0})
+        if trayMenu == null or not trayMenu.ok() { return }
+        trayMenu.addItem("显示 / 隐藏窗口", detail.icon("detail.png"), func() { trayActToggle = 1 })
+        trayMenu.addItem("立即扫描", detail.icon("preview.png"), func() { trayActScan = 1 })
+        trayMenu.addItem("设置", detail.icon("registry.png"), func() { trayActSettings = 1 })
+        trayMenu.addSeparator()
+        trayMenu.addItem("退出", detail.icon("clean.png"), func() { trayActQuit = 1 })
+    }
+
+    func traySetVisible(bool v) {
+        trayVisible = v
+        if v { win.show(); win.raise() } else { win.hide() }
+    }
+
+    func trayTick() {
+        if tray == null { checkSchedule(); return }
+        var tp = SDL3.pollTrayClick()
+        if tp.len() >= 3 {
+            if _int(tp[2]) == 2 {
+                if trayMenu != null { trayMenu.showAt(_int(tp[0]), _int(tp[1])) }
+            } else { trayActToggle = 1 }
+        }
+        if trayMenu != null { trayMenu.poll() }
+        if trayActToggle != 0 { trayActToggle = 0; traySetVisible(not trayVisible) }
+        if trayActScan != 0 { trayActScan = 0; traySetVisible(true); startScan() }
+        if trayActSettings != 0 { trayActSettings = 0; traySetVisible(true); openSettings() }
+        if trayActQuit != 0 { trayActQuit = 0; SDL3.requestExit() }
+        checkSchedule()
+    }
+
+    func shutdownTray() {
+        if tray != null { tray.destroy(); tray = null }
+        if trayMenu != null { trayMenu.destroy(); trayMenu = null }
+        if trayIcon != null { SDL3.destroySurface(trayIcon); trayIcon = null }
+    }
+
+    // 定时计划：仅后台常驻时触发；默认只扫描 + 通知，自动清理需显式勾选 ✓
+    func checkSchedule() {
+        if cfg.scheduleMode <= 0 or state == "scanning" or state == "cleaning" { return }
+        int nowSec = ti.now()
+        int span = if cfg.scheduleMode == 1 then 86400 else 604800
+        if cfg.lastAutoRun > 0 and nowSec - cfg.lastAutoRun < span { return }
+        cfg.lastAutoRun = nowSec
+        saveSettings()
+        autoCleanPending = cfg.autoCleanOnSchedule
+        startScan()
+        if not trayVisible { Sys.notify("电脑清理大师", "已开始自动扫描") }
+    }
+
     // ==================== 主入口 ====================
     func run() {
         for _args() to a {
@@ -1455,6 +1781,8 @@ struct CleanerMaster {
         // 保留清单：启动即加载 ✓
         //   读不到/文件损坏 ⇒ 模块内部会退回**内置保护**（绝不能"读不到就零保护" ✗）
         wl.load()
+        cfg = new AppSettings()
+        loadSettings()
         if not autoTest { _console(false) }
         if autoClean {
             // 造合成垃圾（只清这里 ⇒ 不动用户真实文件）
@@ -1472,13 +1800,20 @@ struct CleanerMaster {
         //   （`row_images` ✓），`updateSummary()` 的 idle 文案也要报"几类可清理" ✓
         //   ⇒ 必须排在 setupUI 之前 ✓（顺带解决了空态表格没内容的问题 ✓）
         cats = rules.build_categories()
+        appendCustomCats()          // ★ 2026-12-22：并入用户自定义清理目录 ✓
+        applyCategoryToggles()      // ★ 2026-12-22：剔除用户关闭的类别 ✓
         setupUI()   // ★ 2026-12-22：窗口由 ui/main.ui 建（含自绘标题栏）⇒ 不再 createWindow ✓
         if ui == null or not ui.win.ok { SDL3.ttfQuit(); return }
+        if autoClean { trashChk.set_checked(false) }   // 取证模式直接删，避免把回收站塞满 ✓
+        if not autoTest { initTray() }
         refreshDrive()
         loadLastClean()
         refreshRows()
         updateSummary()
         pollTimer = win.addTimer(50, func() { pollTick() })
+        if not autoTest {
+            win.addTimer(100, func() { trayTick() })   // 托盘点击 + 定时计划 ✓
+        }
         if autoTest {
             // ★ 自动化必须走**定时器**（与"有没有事件"无关 ✓）—— 详见 autoStep() 的注释 ✓
             win.addTimer(150, func() { autoStep() })
@@ -1493,9 +1828,15 @@ struct CleanerMaster {
                 //   长时间没有任何事件（没有鼠标/键盘/焦点变化）⇒ 收尾判定永远轮不到 ⇒
                 //   表现为"应用不退出"，极易被误判成卡死/VM 竞态 ✗
                 //   （实测：移动一下鼠标它立刻退出 ⇒ 证实只是"在等事件" ✓）
-                if ev.isQuit() or ev.isWindowClose() { return false }
+                if ev.isQuit() { return false }
+                // ★ 2026-12-22：关窗默认最小化到托盘（设置里可关）；托盘菜单「退出」才真正结束 ✓
                 if titleBar.is_close_requested() {
                     titleBar.clear_close_request()
+                    if tray != null and cfg.trayOnClose { traySetVisible(false); win.cancelClose(); return true }
+                    return false
+                }
+                if ev.isWindowClose() {
+                    if tray != null and cfg.trayOnClose { traySetVisible(false); win.cancelClose(); return true }
                     return false
                 }
                 if ev.isKeyDown() and ev.scancode() == Scancode.ESCAPE { return false }
@@ -1503,6 +1844,7 @@ struct CleanerMaster {
             },
             func(Renderer r) { }
         )
+        shutdownTray()
         SDL3.ttfQuit()
     }
 }

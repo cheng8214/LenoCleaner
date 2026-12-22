@@ -1,0 +1,536 @@
+{
+  "title": "设置 — 电脑清理大师",
+  "w": 680,
+  "h": 680,
+  "bg": "#E8E8EEFF",
+  "frame_paint": true,
+  "titlebar_h": 30,
+  "children": [
+    {
+      "id": "sroot",
+      "type": "VBox",
+      "x": 0,
+      "y": 0,
+      "w": 680,
+      "h": 650,
+      "left": 0,
+      "top": 0,
+      "right": 0,
+      "bottom": 0,
+      "pad_x": 18,
+      "pad_y": 14,
+      "spacing": 12,
+      "children": [
+        {
+          "id": "secWl",
+          "type": "VBox",
+          "pad_x": 0,
+          "pad_y": 0,
+          "spacing": 5,
+          "grow": 0,
+          "shrink": 0,
+          "align": 3,
+          "children": [
+            {
+              "id": "wlTitle",
+              "type": "Label",
+              "text": "保留清单（1|目录 或 0|文件，每行一条；内置系统保护始终保留）",
+              "font_size": 13,
+              "font_style": 1,
+              "align": 0,
+              "grow": 0,
+              "shrink": 0
+            },
+            {
+              "id": "wlEdit",
+              "type": "Edit",
+              "w": 644,
+              "h": 112,
+              "multiline": true,
+              "font_size": 12,
+              "grow": 0,
+              "shrink": 0,
+              "align": 3
+            },
+            {
+              "id": "wlRow",
+              "type": "HBox",
+              "h": 30,
+              "pad_x": 0,
+              "pad_y": 0,
+              "spacing": 10,
+              "grow": 0,
+              "shrink": 0,
+              "align": 3,
+              "children": [
+                {
+                  "id": "wlSave",
+                  "type": "Button",
+                  "w": 132,
+                  "h": 30,
+                  "text": "保存保留清单",
+                  "style": "primary",
+                  "basis": 132,
+                  "grow": 0,
+                  "shrink": 0,
+                  "align": 1,
+                  "on": {
+                    "click": "on_wl_save"
+                  }
+                },
+                {
+                  "id": "wlReset",
+                  "type": "Button",
+                  "w": 132,
+                  "h": 30,
+                  "text": "恢复内置保护",
+                  "style": "dark",
+                  "basis": 132,
+                  "grow": 0,
+                  "shrink": 0,
+                  "align": 1,
+                  "on": {
+                    "click": "on_wl_reset"
+                  }
+                }
+              ]
+            }
+          ],
+          "h": 172
+        },
+        {
+          "id": "secCustom",
+          "type": "VBox",
+          "pad_x": 0,
+          "pad_y": 0,
+          "spacing": 5,
+          "grow": 0,
+          "shrink": 0,
+          "align": 3,
+          "children": [
+            {
+              "id": "customTitle",
+              "type": "Label",
+              "text": "自定义清理目录（每行一个已存在的目录，扫描时并入「自定义目录」类别）",
+              "font_size": 13,
+              "font_style": 1,
+              "align": 0,
+              "grow": 0,
+              "shrink": 0
+            },
+            {
+              "id": "customEdit",
+              "type": "Edit",
+              "w": 644,
+              "h": 64,
+              "multiline": true,
+              "font_size": 12,
+              "grow": 0,
+              "shrink": 0,
+              "align": 3
+            },
+            {
+              "id": "customRow",
+              "type": "HBox",
+              "h": 30,
+              "pad_x": 0,
+              "pad_y": 0,
+              "spacing": 10,
+              "grow": 0,
+              "shrink": 0,
+              "align": 3,
+              "children": [
+                {
+                  "id": "customSave",
+                  "type": "Button",
+                  "w": 132,
+                  "h": 30,
+                  "text": "保存自定义目录",
+                  "style": "primary",
+                  "basis": 132,
+                  "grow": 0,
+                  "shrink": 0,
+                  "align": 1,
+                  "on": {
+                    "click": "on_custom_save"
+                  }
+                }
+              ]
+            }
+          ],
+          "h": 122
+        },
+        {
+          "id": "secCats",
+          "type": "VBox",
+          "pad_x": 0,
+          "pad_y": 0,
+          "spacing": 4,
+          "grow": 0,
+          "shrink": 0,
+          "align": 3,
+          "children": [
+            {
+              "id": "catTitle",
+              "type": "Label",
+              "text": "扫描类别开关（取消勾选 ⇒ 永久不扫该类；下次扫描生效）",
+              "font_size": 13,
+              "font_style": 1,
+              "align": 0,
+              "grow": 0,
+              "shrink": 0
+            },
+            {
+              "id": "catRow1",
+              "type": "HBox",
+              "h": 26,
+              "pad_x": 0,
+              "pad_y": 0,
+              "spacing": 8,
+              "grow": 0,
+              "shrink": 0,
+              "align": 3,
+              "children": [
+                {
+                  "id": "cat_temp",
+                  "type": "CheckBox",
+                  "text": "系统临时文件",
+                  "checked": true,
+                  "box": 14,
+                  "font_size": 12,
+                  "basis": 123,
+                  "grow": 0,
+                  "shrink": 0,
+                  "align": 1
+                },
+                {
+                  "id": "cat_browser",
+                  "type": "CheckBox",
+                  "text": "浏览器缓存",
+                  "checked": true,
+                  "box": 14,
+                  "font_size": 12,
+                  "basis": 123,
+                  "grow": 0,
+                  "shrink": 0,
+                  "align": 1
+                },
+                {
+                  "id": "cat_wer",
+                  "type": "CheckBox",
+                  "text": "错误报告",
+                  "checked": true,
+                  "box": 14,
+                  "font_size": 12,
+                  "basis": 123,
+                  "grow": 0,
+                  "shrink": 0,
+                  "align": 1
+                },
+                {
+                  "id": "cat_d3d",
+                  "type": "CheckBox",
+                  "text": "着色器缓存",
+                  "checked": true,
+                  "box": 14,
+                  "font_size": 12,
+                  "basis": 123,
+                  "grow": 0,
+                  "shrink": 0,
+                  "align": 1
+                },
+                {
+                  "id": "cat_thumbs",
+                  "type": "CheckBox",
+                  "text": "缩略图缓存",
+                  "checked": true,
+                  "box": 14,
+                  "font_size": 12,
+                  "basis": 123,
+                  "grow": 0,
+                  "shrink": 0,
+                  "align": 1
+                }
+              ]
+            },
+            {
+              "id": "catRow2",
+              "type": "HBox",
+              "h": 26,
+              "pad_x": 0,
+              "pad_y": 0,
+              "spacing": 8,
+              "grow": 0,
+              "shrink": 0,
+              "align": 3,
+              "children": [
+                {
+                  "id": "cat_recyclebin",
+                  "type": "CheckBox",
+                  "text": "回收站",
+                  "checked": true,
+                  "box": 14,
+                  "font_size": 12,
+                  "basis": 123,
+                  "grow": 0,
+                  "shrink": 0,
+                  "align": 1
+                },
+                {
+                  "id": "cat_crashdump",
+                  "type": "CheckBox",
+                  "text": "崩溃转储",
+                  "checked": true,
+                  "box": 14,
+                  "font_size": 12,
+                  "basis": 123,
+                  "grow": 0,
+                  "shrink": 0,
+                  "align": 1
+                },
+                {
+                  "id": "cat_editorcache",
+                  "type": "CheckBox",
+                  "text": "编辑器缓存",
+                  "checked": true,
+                  "box": 14,
+                  "font_size": 12,
+                  "basis": 123,
+                  "grow": 0,
+                  "shrink": 0,
+                  "align": 1
+                },
+                {
+                  "id": "cat_chatcache",
+                  "type": "CheckBox",
+                  "text": "聊天缓存",
+                  "checked": true,
+                  "box": 14,
+                  "font_size": 12,
+                  "basis": 123,
+                  "grow": 0,
+                  "shrink": 0,
+                  "align": 1
+                },
+                {
+                  "id": "cat_devcache",
+                  "type": "CheckBox",
+                  "text": "包管理器缓存",
+                  "checked": true,
+                  "box": 14,
+                  "font_size": 12,
+                  "basis": 123,
+                  "grow": 0,
+                  "shrink": 0,
+                  "align": 1
+                }
+              ]
+            },
+            {
+              "id": "catRow3",
+              "type": "HBox",
+              "h": 26,
+              "pad_x": 0,
+              "pad_y": 0,
+              "spacing": 8,
+              "grow": 0,
+              "shrink": 0,
+              "align": 3,
+              "children": [
+                {
+                  "id": "cat_swcache",
+                  "type": "CheckBox",
+                  "text": "网页离线缓存",
+                  "checked": true,
+                  "box": 14,
+                  "font_size": 12,
+                  "basis": 123,
+                  "grow": 0,
+                  "shrink": 0,
+                  "align": 1
+                },
+                {
+                  "id": "cat_fontcache",
+                  "type": "CheckBox",
+                  "text": "字体缓存",
+                  "checked": true,
+                  "box": 14,
+                  "font_size": 12,
+                  "basis": 123,
+                  "grow": 0,
+                  "shrink": 0,
+                  "align": 1
+                },
+                {
+                  "id": "cat_deskcache",
+                  "type": "CheckBox",
+                  "text": "桌面缓存",
+                  "checked": true,
+                  "box": 14,
+                  "font_size": 12,
+                  "basis": 123,
+                  "grow": 0,
+                  "shrink": 0,
+                  "align": 1
+                },
+                {
+                  "id": "cat_sandboxcache",
+                  "type": "CheckBox",
+                  "text": "沙箱应用缓存",
+                  "checked": true,
+                  "box": 14,
+                  "font_size": 12,
+                  "basis": 123,
+                  "grow": 0,
+                  "shrink": 0,
+                  "align": 1
+                },
+                {
+                  "id": "cat_gamecache",
+                  "type": "CheckBox",
+                  "text": "游戏着色器缓存",
+                  "checked": true,
+                  "box": 14,
+                  "font_size": 12,
+                  "basis": 123,
+                  "grow": 0,
+                  "shrink": 0,
+                  "align": 1
+                }
+              ]
+            }
+          ],
+          "h": 108
+        },
+        {
+          "id": "secMisc",
+          "type": "VBox",
+          "pad_x": 0,
+          "pad_y": 0,
+          "spacing": 6,
+          "grow": 0,
+          "shrink": 0,
+          "align": 3,
+          "children": [
+            {
+              "id": "trayRow",
+              "type": "HBox",
+              "h": 26,
+              "pad_x": 0,
+              "pad_y": 0,
+              "spacing": 24,
+              "grow": 0,
+              "shrink": 0,
+              "align": 3,
+              "children": [
+                {
+                  "id": "trayChk",
+                  "type": "CheckBox",
+                  "text": "关窗最小化到托盘",
+                  "checked": true,
+                  "box": 16,
+                  "font_size": 12,
+                  "align": 1
+                },
+                {
+                  "id": "autostartChk",
+                  "type": "CheckBox",
+                  "text": "开机自启",
+                  "checked": false,
+                  "box": 16,
+                  "font_size": 12,
+                  "align": 1
+                }
+              ]
+            },
+            {
+              "id": "schedRow",
+              "type": "HBox",
+              "h": 30,
+              "pad_x": 0,
+              "pad_y": 0,
+              "spacing": 12,
+              "grow": 0,
+              "shrink": 0,
+              "align": 3,
+              "children": [
+                {
+                  "id": "scheduleCombo",
+                  "type": "ComboBox",
+                  "w": 160,
+                  "h": 30,
+                  "items": [
+                    "不自动清理",
+                    "每天一次",
+                    "每周一次"
+                  ],
+                  "basis": 160,
+                  "grow": 0,
+                  "shrink": 0,
+                  "align": 1
+                },
+                {
+                  "id": "autoCleanChk",
+                  "type": "CheckBox",
+                  "text": "自动清理（跳过确认，仅清理上次勾选的类别）",
+                  "checked": false,
+                  "box": 16,
+                  "font_size": 12,
+                  "align": 1
+                }
+              ]
+            },
+            {
+              "id": "schedNote",
+              "type": "Label",
+              "text": "自动计划仅在程序后台运行时触发；默认只扫描并通知，不自动删除文件。",
+              "font_size": 11,
+              "text_color": "#8C919BFF",
+              "align": 0,
+              "grow": 0,
+              "shrink": 0
+            }
+          ],
+          "h": 88
+        },
+        {
+          "id": "spacer",
+          "type": "Label",
+          "text": "",
+          "grow": 1,
+          "shrink": 1,
+          "align": 3
+        },
+        {
+          "id": "btnRow",
+          "type": "HBox",
+          "h": 34,
+          "pad_x": 0,
+          "pad_y": 0,
+          "spacing": 16,
+          "justify": 1,
+          "grow": 0,
+          "shrink": 0,
+          "align": 3,
+          "children": [
+            {
+              "id": "closeBtn",
+              "type": "Button",
+              "w": 120,
+              "h": 34,
+              "text": "关闭",
+              "style": "dark",
+              "basis": 120,
+              "grow": 0,
+              "shrink": 0,
+              "align": 1,
+              "on": {
+                "click": "on_close"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

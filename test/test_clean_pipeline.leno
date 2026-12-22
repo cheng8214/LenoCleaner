@@ -6,6 +6,7 @@ import dirs
 import files
 import strings
 import threads
+import Sys
 
 var fails = 0
 func check(string name, bool ok) {
@@ -88,6 +89,40 @@ eq("join: freed", _int(ret[2]), 800)
 check("垃圾已全部删除", not files.exists(dirs.join(base, "junk_0.tmp")))
 check("垃圾已全部删除(尾)", not files.exists(dirs.join(base, "junk_49.tmp")))
 dirs.delete(base)
+
+// ==================== 2026-12-22：取消清理 + 删到回收站 ====================
+string base2 = dirs.join(_tmpdir(), "cleaner_pipeline_cancel")
+if dirs.exists(base2) { dirs.delete(base2) }
+dirs.mkdir(base2)
+for 0 : 9 to i {
+    files.write(dirs.join(base2, "keep_" + _str(i) + ".tmp"), "0123456789ABCDEF")
+}
+var r2 = rules.scan_worker([base2], [0], "", null, 0, [], 0)
+Array[Array[string]] chunk2 = []
+int j2 = rules.SCAN_HDR
+while j2 + 1 < r2.len() {
+    chunk2.add([r2[j2], r2[j2 + 1]])
+    j2 = j2 + 2
+}
+Channel cancelCh = threads.channel(1)
+cancelCh.try_send(1)
+var cRet = rules.delete_worker(chunk2, [base2], null, [], false, cancelCh)
+eq("取消后 cleaned", _int(cRet[0]), 0)
+check("取消后文件仍在", files.exists(dirs.join(base2, "keep_0.tmp")))
+
+// 删到回收站：文件离开原目录，且出现在 Sys.listTrash() 里（可还原 ✓）
+string tp = dirs.join(base2, "trash_probe.tmp")
+files.write(tp, "0123456789ABCDEF")
+var tRet = rules.delete_worker([[tp, "16"]], [base2], null, [], true, null)
+eq("删到回收站 cleaned", _int(tRet[0]), 1)
+check("原路径已不存在", not files.exists(tp))
+// 回收站列表能列出刚删的文件（框架侧 2026-12-22 修过：_sid() 被 Git 的 GNU whoami 劫持 ⇒ 恒空）
+bool inTrash = false
+for Sys.listTrash() to ti {
+    if strings.find(ti.name, "trash_probe") >= 0 { inTrash = true }
+}
+check("已进入系统回收站（可还原）", inTrash)
+dirs.delete(base2)
 
 print("")
 if fails > 0 {

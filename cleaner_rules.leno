@@ -13,6 +13,7 @@ import dirs
 import strings
 import threads
 import files
+import Sys     // ★ 2026-12-22：删到回收站用 Sys.deleteToTrash（主线程已初始化 Sys ⇒ worker 安全 ✓）
 // ★ 2026-11-24：top_items 的 top-K 换成 LenoContainers 的 PriorityQueue（见该函数注释的实测数字）。
 //   ⚠ 关于下面第 21 行那条"新增模块依赖会在**线程里**首次初始化就炸"的红线 —— 这条依赖是安全的：
 //     Containers 只在 `top_items` 里用，而 `top_items` 的调用点只有 UI 路径
@@ -889,7 +890,11 @@ func _plog(string s) {
 // 只删 starts_with(任一根) 的路径；全部 try/catch ⇒ 线程永不进 error 态。
 // 进度：每处理完一项向 ch 发 [attempted增量, cleaned增量, freed增量]（非阻塞，满了就丢）
 // 返回 [cleanedStr, failedStr, freedStr]
-export func delete_worker(Array[Array[string]] chunk, Array[string] roots, any ch, Array[string] wlEnc): Array[string] {
+// ★ 2026-12-22：多两个可选参数（缺省值保证老调用/单测零改动 ✓）：
+//   · useTrash=true  ⇒ 走 Sys.deleteToTrash（Windows 回收站 / Linux freedesktop Trash），可还原 ✓
+//   · cancelCh       ⇒ 取消信号 channel（主线程点「取消清理」发一条 ⇒ worker 在下一项前退出 ✓）
+export func delete_worker(Array[Array[string]] chunk, Array[string] roots, any ch, Array[string] wlEnc,
+                          bool useTrash = false, any cancelCh = null): Array[string] {
     int cleaned = 0
     int failed = 0
     int freed = 0
@@ -899,6 +904,13 @@ export func delete_worker(Array[Array[string]] chunk, Array[string] roots, any c
     //   （消息丢失、极难定位）。所以这里既兜底、又把**真实消息**写进调试日志 ✓
     try {
     for chunk to item {
+        // 取消：非阻塞收一次信号 ⇒ 不在单项删除中途打断，最多多处理一项 ✓
+        if cancelCh is Channel => cc {
+            if cc.try_receive() != null {
+                _plog("  delete_worker cancelled by user")
+                break
+            }
+        }
         string p = item[0]
         // ★ 保留清单**兜底**（纵深防御）：扫描期已经过滤过，但清单可能在**清理途中**才被加进来
         //   （或某类别根被改宽）⇒ 删除前再判一次 ✓ 计 kept 而不是 failed（语义不同 ✓）
@@ -917,7 +929,17 @@ export func delete_worker(Array[Array[string]] chunk, Array[string] roots, any c
             continue
         }
         try {
-            if dirs.delete(p) {
+            bool deleted = false
+            if useTrash {
+                var tr = Sys.deleteToTrash([p])
+                if tr is Dict => td {
+                    var okv = td.get("ok", false)
+                    if okv is bool => ok { deleted = ok }
+                }
+            } else {
+                deleted = dirs.delete(p)
+            }
+            if deleted {
                 cleaned = cleaned + 1
                 int sz = _int(item[1])
                 freed = freed + sz

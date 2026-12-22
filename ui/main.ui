@@ -53,6 +53,29 @@
               "grow": 0,
               "shrink": 0,
               "align": 3
+            },
+            {
+              "id": "driveGap",
+              "type": "Label",
+              "text": "",
+              "grow": 1,
+              "shrink": 1,
+              "align": 3
+            },
+            {
+              "id": "settingsBtn",
+              "type": "Button",
+              "w": 80,
+              "h": 24,
+              "text": "设置",
+              "font_size": 12,
+              "basis": 80,
+              "grow": 0,
+              "shrink": 0,
+              "align": 3,
+              "on": {
+                "click": "on_settings"
+              }
             }
           ]
         },
@@ -261,6 +284,19 @@
           "spacing": 8,
           "align": 3,
           "children": [
+            {
+              "id": "trashChk",
+              "type": "CheckBox",
+              "text": "删到回收站",
+              "checked": true,
+              "box": 14,
+              "font_size": 11,
+              "tip": "勾上：删除的文件先移到回收站，可随时还原（安全默认）；取消则直接删除",
+              "basis": 100,
+              "grow": 0,
+              "shrink": 0,
+              "align": 3
+            },
             {
               "id": "cleanBar",
               "type": "ProgressBar",

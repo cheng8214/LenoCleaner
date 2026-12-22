@@ -6,6 +6,7 @@
   "windows": [
     "ui/main.ui",
     "ui/detail.ui",
-    "ui/registry.ui"
+    "ui/registry.ui",
+    "ui/settings.ui"
   ]
 }
