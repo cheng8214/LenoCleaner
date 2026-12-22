@@ -1361,7 +1361,17 @@ struct CleanerMaster {
                 finishClean()
             }
         } catch e {
+            // ★ 2026-12-22：出错退回 idle 时要把摘要/圆环/进度条一起复位 ——
+            //   原先只改 state ⇒ 摘要卡还停在「已清理 0/16514 项」、环还留着上次弧段 ✗
             state = "idle"
+            ring.set_mode("idle")
+            ring.set_value(0.0)
+            ring.clear_segments()
+            cleanBar.set_value(0.0)
+            timeLbl.set_text("")
+            _dim(previewBtn, true)
+            _dim(exportBtn, true)
+            updateSummary()
             mainBtn.set_enabled(true)
             mainBtn.set_text("立即扫描")
             statusLbl.set_text($"清理出错: {_str(e)}")
