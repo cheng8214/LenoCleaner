@@ -39,6 +39,7 @@
           "item_h": 26,
           "header_h": 28,
           "font_size": 13,
+          "ctx_icon_follow_text": false,
           "col_reorder": false,
           "resizable": false,
           "grow": 1,

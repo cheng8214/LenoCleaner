@@ -243,6 +243,7 @@
               "image_size": 18,
               "image_pad": 4,
               "image_gap": 6,
+              "ctx_icon_follow_text": false,
               "col_reorder": false,
               "resizable": false,
               "grow": 1,

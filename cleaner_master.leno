@@ -598,16 +598,16 @@ struct CleanerMaster {
         //   为什么一律确认：清理**不可撤销** ✗ —— 原先只在"勾了回收站"时才弹框，
         //   不勾回收站点一下「一键清理」就**直接开删**（实测：无任何提示删掉 5.5 GB ✗）。
         int n = 0
-        int bytes = 0
+        int estBytes = 0   // 不叫 bytes：避免遮蔽内置模块 bytes ✗
         bool needRecycle = false
         for checked to i {
             if cats[i].id == "recyclebin" { needRecycle = true; continue }
             if i < results.len() {
                 n = n + _int(results[i][1])
-                bytes = bytes + _int(results[i][0])
+                estBytes = estBytes + _int(results[i][0])
             }
         }
-        showCleanConfirm(checked, n, bytes, needRecycle)
+        showCleanConfirm(checked, n, estBytes, needRecycle)
     }
 
     func beginClean(Array[int] checked) {
@@ -750,9 +750,9 @@ struct CleanerMaster {
     // ==================== 清理确认（模态；清理不可撤销 ⇒ 一律确认 ✓） ====================
     // 与旧 showRecycleConfirm 的区别：① 不含回收站时也确认 ✓ ② 明确给出**项数与预计释放量** ✓
     //   ③ 顺带提示"被占用文件会自动跳过"（避免用户以为失败 ✗）
-    func showCleanConfirm(Array[int] checked, int n, int bytes, bool needRecycle) {
+    func showCleanConfirm(Array[int] checked, int n, int estBytes, bool needRecycle) {
         // 第 1 行是结论行（msgBox 会居中放大 ✓），其余行左对齐 ✓
-        Array[string] lines = ["确认清理选中项？", $"将清理 {n} 项，预计释放 {rules.fmt_size(bytes)}"]
+        Array[string] lines = ["确认清理选中项？", $"将清理 {n} 项，预计释放 {rules.fmt_size(estBytes)}"]
         if needRecycle { lines.add("回收站中的内容将被永久清除。") }
         lines.add("清理不可撤销；正被其他程序占用的文件会自动跳过。")
         // ★ 用**公共确认弹窗**（SDL3.msgBox ✓，见 sdl_dialog.leno）替代原先手搓的那一套：
