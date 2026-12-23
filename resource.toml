@@ -12,5 +12,6 @@
 #   （应用图标 .ico 暂未提供 ⇒ 不写 icon 项 ⇒ 用 VM 默认图标 ✓）
 
 [pack]
-onefile   = true
+onefile = true
 resources = ["images/**", "ui/**"]
+

@@ -1,7 +1,7 @@
 {
   "title": "设置 — 电脑清理大师",
   "w": 680,
-  "h": 680,
+  "h": 626,
   "bg": "#E8E8EEFF",
   "frame_paint": true,
   "titlebar_h": 30,
@@ -492,14 +492,6 @@
             }
           ],
           "h": 88
-        },
-        {
-          "id": "spacer",
-          "type": "Label",
-          "text": "",
-          "grow": 1,
-          "shrink": 1,
-          "align": 3
         },
         {
           "id": "btnRow",

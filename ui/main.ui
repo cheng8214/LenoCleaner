@@ -255,8 +255,20 @@
             {
               "id": "catTable",
               "type": "Table",
-              "headers": ["", "类别", "大小", "项目数", "结果"],
-              "col_widths": [40, 160, 92, 64, 150],
+              "headers": [
+                "",
+                "类别",
+                "大小",
+                "项目数",
+                "结果"
+              ],
+              "col_widths": [
+                40,
+                160,
+                92,
+                64,
+                150
+              ],
               "zebra": true,
               "item_h": 34,
               "header_h": 32,
@@ -362,5 +374,6 @@
         }
       ]
     }
-  ]
+  ],
+  "titlebar_show_maximize": false
 }
