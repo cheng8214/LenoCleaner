@@ -2,7 +2,7 @@
 #   Log 是 cleaner_master.leno 里 `import "Log" as log` 用的（原手写 _dlog 已收编）
 [package]
 name = "CleanerMaster"
-version = "0.1.0"
+version = "0.1.1"
 
 [requires]
 LenoSDL3      = ">=0.1.1"
